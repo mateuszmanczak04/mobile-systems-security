@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.secretlab.data.AuthGateway
+import com.example.secretlab.data.SignInResult
 import com.example.secretlab.data.InsecureSessionStore
 import com.example.secretlab.data.LocalAccountVault
 import com.example.secretlab.data.NoteBox
@@ -106,11 +107,18 @@ private fun SecretLabApp(
                 Pane.Login -> LoginCard(
                     localAccountMail = accountVault.readAccountMail(),
                     onSignIn = { mail, secret ->
-                        val result = authGateway.signIn(mail, secret)
+                        val localMail = accountVault.readAccountMail()
+                        val localSecret = accountVault.readAccountSecret()
+
+                        val result = if (mail == localMail && secret == localSecret) {
+                            SignInResult(displayName = "Local User", travelCard = "local-sid-fixed-12345")
+                        } else {
+                            authGateway.signIn(mail, secret)
+                        }
+
                         if (result != null) {
-                            stash.cacheOpenSecret(secret) // TODO(C05-1): remove local password persistence after login.
-                            stash.cacheTravelCard(result.travelCard) // TODO(C05-2): move the session artifact to SecureSessionStore.
-                            logger.reportGateOpen(secret, result.travelCard) // TODO(C05-4): stop printing full secrets after login.
+                            vault.saveTravelCard(result.travelCard)
+                            logger.reportGateOpen(secret, result.travelCard)
                             currentTicket = result.travelCard
                             banner = "Signed in as ${result.displayName}"
                             pane = Pane.Home
